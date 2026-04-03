@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Artemis II — Realtime Mission Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--cyan:#00D4FF;--amber:#FF6B35;--green:#3FB950;--text-primary:#E6EDF3;--text-secondary:#8B949E;--glass-bg:rgba(255,255,255,0.025);--glass-border:rgba(255,255,255,0.06);--glass-border-hover:rgba(255,255,255,0.12)}
+html{scroll-behavior:auto}
+body{background:#000;color:var(--text-primary);font-family:'Inter',-apple-system,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.starfield{position:fixed;inset:0;z-index:0;overflow:hidden;background:#000}
+.star-layer{position:absolute;inset:-50%;width:200%;height:200%}
+.star{position:absolute;border-radius:50%;background:#fff}
+@keyframes drift1{from{transform:translate(0,0)}to{transform:translate(-30px,-20px)}}
+@keyframes drift2{from{transform:translate(0,0)}to{transform:translate(20px,-40px)}}
+@keyframes drift3{from{transform:translate(0,0)}to{transform:translate(-15px,30px)}}
+@keyframes twinkle{0%,100%{opacity:var(--base-opacity)}50%{opacity:calc(var(--base-opacity)*0.3)}}
+.glass-card{position:relative;background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:20px;overflow:hidden;transition:border-color .5s ease,box-shadow .5s ease}
+.glass-card::before{content:'';position:absolute;inset:0;border-radius:20px;backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2);z-index:-1}
+.glass-card::after{content:'';position:absolute;inset:0;border-radius:20px;background:linear-gradient(135deg,rgba(255,255,255,0.06) 0%,rgba(255,255,255,0) 40%,rgba(255,255,255,0) 60%,rgba(255,255,255,0.03) 100%);pointer-events:none;z-index:1}
+.glass-card:hover{border-color:var(--glass-border-hover);box-shadow:0 0 40px rgba(0,212,255,0.05),0 8px 32px rgba(0,0,0,0.4)}
+.glass-card-inner{position:relative;z-index:2;padding:28px}
+.specular-highlight{position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,0.04) 0%,transparent 60%);pointer-events:none;z-index:3;animation:specular-shift 12s ease-in-out infinite alternate}
+@keyframes specular-shift{0%{transform:translate(0,0) rotate(0deg)}100%{transform:translate(5%,3%) rotate(2deg)}}
+.edge-glow{position:absolute;inset:-1px;border-radius:20px;background:conic-gradient(from 0deg,rgba(0,212,255,0.15),rgba(255,107,53,0.08),rgba(0,212,255,0.03),rgba(255,255,255,0.05),rgba(0,212,255,0.15));mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;-webkit-mask-composite:xor;padding:1px;opacity:0;transition:opacity .5s ease;z-index:0;animation:edge-rotate 8s linear infinite}
+.glass-card:hover .edge-glow{opacity:1}
+@keyframes edge-rotate{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
+.section{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:80px 40px}
+.section-content{width:100%;max-width:1400px;margin:0 auto}
+.font-space{font-family:'Space Grotesk',sans-serif}
+.font-mono{font-family:'JetBrains Mono',monospace}
+.section-label{font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:var(--cyan);margin-bottom:16px}
+.section-title{font-family:'Space Grotesk',sans-serif;font-size:clamp(32px,5vw,56px);font-weight:700;color:var(--text-primary);line-height:1.1;margin-bottom:20px}
+.clock-container{display:flex;gap:8px;align-items:baseline;justify-content:center}
+.clock-unit{display:flex;flex-direction:column;align-items:center}
+.clock-value{font-family:'JetBrains Mono',monospace;font-size:clamp(48px,8vw,96px);font-weight:600;color:var(--cyan);line-height:1;text-shadow:0 0 40px rgba(0,212,255,0.3),0 0 80px rgba(0,212,255,0.1)}
+.clock-label{font-family:'Space Grotesk',sans-serif;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--text-secondary);margin-top:8px}
+.clock-separator{font-family:'JetBrains Mono',monospace;font-size:clamp(40px,7vw,80px);color:rgba(0,212,255,0.3);line-height:1;align-self:flex-start}
+.trajectory-svg{width:100%;max-width:1000px;margin:0 auto;display:block}
+.trajectory-path{fill:none;stroke:rgba(0,212,255,0.15);stroke-width:2;stroke-dasharray:8 6}
+.trajectory-path-active{fill:none;stroke:var(--cyan);stroke-width:2;stroke-linecap:round}
+@keyframes pulse-dot{0%,100%{r:6;opacity:1}50%{r:10;opacity:.6}}
+.position-dot{fill:var(--cyan);animation:pulse-dot 2s ease-in-out infinite}
+.position-glow{fill:var(--cyan);opacity:.2;animation:pulse-dot 2s ease-in-out infinite}
+.crew-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+@media(max-width:1100px){.crew-grid{grid-template-columns:repeat(2,1fr)}}
+.crew-photo{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;filter:grayscale(.2) contrast(1.05);transition:filter .5s ease}
+.glass-card:hover .crew-photo{filter:grayscale(0) contrast(1.1)}
+.crew-role-badge{display:inline-block;padding:4px 12px;border-radius:100px;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;border:1px solid}
+.timeline-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+@media(max-width:1200px){.timeline-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:768px){.timeline-grid{grid-template-columns:repeat(2,1fr)}}
+.status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+@media(max-width:900px){.status-grid{grid-template-columns:repeat(2,1fr)}}
+.stat-value{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:600;color:var(--text-primary)}
+.stat-label{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--text-secondary);margin-top:6px}
+.nasa-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 16px;border-radius:100px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font-size:12px;font-weight:500;letter-spacing:1px;color:var(--text-secondary)}
+.live-indicator{width:8px;height:8px;border-radius:50%;background:var(--green);animation:live-pulse 2s ease-in-out infinite}
+@keyframes live-pulse{0%,100%{box-shadow:0 0 0 0 rgba(63,185,80,0.4)}50%{box-shadow:0 0 0 6px rgba(63,185,80,0)}}
+.fade-in{opacity:0;transform:translateY(30px);transition:opacity .8s ease,transform .8s ease}
+.fade-in.visible{opacity:1;transform:translateY(0)}
+.about-grid{display:flex;gap:24px;justify-content:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+<defs>
+<filter id="liquid-refract" x="-10%" y="-10%" width="120%" height="120%">
+<feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="3" seed="2" result="noise"/>
+<feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+</filter>
+<filter id="glow-cyan">
+<feGaussianBlur stdDeviation="8" result="blur"/>
+<feFlood floodColor="#00D4FF" floodOpacity="0.3" result="color"/>
+<feComposite in="color" in2="blur" operator="in" result="glow"/>
+<feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+</svg>
+<div class="starfield" id="starfield"></div>
+<section class="section" style="min-height:100vh;flex-direction:column;padding-top:60px">
+<div class="section-content" style="text-align:center">
+<div class="fade-in" data-delay="0">
+<div class="nasa-badge" style="margin:0 auto 32px;width:fit-content">
+<div class="live-indicator"></div>
+<span>MISSION ACTIVE</span>
+</div>
+</div>
+<div class="fade-in" data-delay="100">
+<h1 class="font-space" style="font-size:clamp(40px,7vw,80px);font-weight:700;line-height:1.05;margin-bottom:8px;background:linear-gradient(180deg,#FFFFFF 30%,rgba(255,255,255,0.6) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">ARTEMIS II</h1>
+</div>
+<div class="fade-in" data-delay="200">
+<p class="font-space" style="font-size:clamp(16px,2.5vw,22px);font-weight:300;color:var(--text-secondary);letter-spacing:4px;text-transform:uppercase;margin-bottom:48px">Humanity's Return to the Moon</p>
+</div>
+<div class="fade-in" data-delay="300">
+<div class="glass-card" style="max-width:800px;margin:0 auto 48px">
+<div class="edge-glow"></div>
+<div class="specular-highlight"></div>
+<div class="glass-card-inner">
+<div style="text-align:center;margin-bottom:12px">
+<span class="font-mono" style="font-size:14px;color:var(--text-secondary);letter-spacing:3px">MISSION ELAPSED TIME</span>
+</div>
+<div class="clock-container" id="mission-clock"></div>
+</div>
+</div>
+</div>
+<div class="fade-in" data-delay="400">
+<div class="glass-card" style="max-width:700px;margin:0 auto 40px">
+<div class="edge-glow"></div>
+<div class="specular-highlight"></div>
+<div class="glass-card-inner" style="padding:20px 28px">
+<div style="display:flex;align-items:center;gap:16px" id="phase-indicator"></div>
+</div>
+</div>
+</div>
+<div class="fade-in" data-delay="500">
+<div id="trajectory-container"></div>
+</div>
+</div>
+</section>
+<section class="section" style="min-height:auto;padding:40px 40px 80px">
+<div class="section-content">
+<div class="fade-in" data-delay="0">
+<div class="status-grid" id="stats-grid"></div>
+</div>
+</div>
+</section>
+<section class="section">
+<div class="section-content">
+<div class="fade-in" data-delay="0">
+<div class="section-label">THE CREW</div>
+<h2 class="section-title">Four Explorers. One Mission.</h2>
+<p style="color:var(--text-secondary);font-size:16px;max-width:600px;margin-bottom:48px;line-height:1.7">The first humans to journey beyond low Earth orbit in over 50 years. A test pilot, a fighter pilot, an engineer, and a Canadian forces pilot.</p>
+</div>
+<div class="crew-grid" id="crew-grid"></div>
+</div>
+</section>
+<section class="section">
+<div class="section-content">
+<div class="fade-in" data-delay="0">
+<div class="section-label">MISSION TIMELINE</div>
+<h2 class="section-title">10 Days Around the Moon</h2>
+<p style="color:var(--text-secondary);font-size:16px;max-width:600px;margin-bottom:48px;line-height:1.7">From liftoff at Kennedy Space Center to splashdown in the Pacific. Every day mapped, every milestone tracked.</p>
+</div>
+<div class="timeline-grid" id="timeline-grid"></div>
+</div>
+</section>
+<section class="section" style="min-height:60vh">
+<div class="section-content" style="text-align:center">
+<div class="fade-in" data-delay="0">
+<div class="section-label">ABOUT THIS MISSION</div>
+<h2 class="section-title" style="max-width:700px;margin:0 auto 24px">The First Crewed Lunar Flyby in 53 Years</h2>
+<p style="color:var(--text-secondary);font-size:16px;max-width:700px;margin:0 auto 40px;line-height:1.8">Artemis II is NASA's first crewed mission to the Moon since Apollo 17 in 1972. The 10-day flight test sends four astronauts aboard the Orion spacecraft on a lunar flyby, coming within 4,000 miles of the Moon's surface before returning to Earth. The mission validates Orion's life support systems, navigation, and reentry capabilities for future Artemis missions that will land humans on the Moon.</p>
+</div>
+<div class="fade-in about-grid" data-delay="200" id="about-grid"></div>
+</div>
+</section>
+<footer style="position:relative;z-index:1;text-align:center;padding:40px 20px 60px;border-top:1px solid rgba(255,255,255,0.04)">
+<p style="font-size:12px;color:rgba(255,255,255,0.2);line-height:1.8">Mission data sourced from NASA. Images courtesy of NASA/JSC.<br/>Built with purpose. Not affiliated with NASA.</p>
+</footer>
+<script type="module">
+const T_ZERO = new Date("2026-04-01T22:35:00Z");
+const CREW = [
+  { name:"Reid Wiseman", role:"Commander", agency:"NASA", photo:"https://www.nasa.gov/wp-content/uploads/2023/04/jsc2023e014162.jpg", bio:"U.S. Navy test pilot. Flew on ISS Expedition 41. Selected as NASA's chief astronaut before commanding Artemis II." },
+  { name:"Victor Glover", role:"Pilot", agency:"NASA", photo:"https://www.nasa.gov/wp-content/uploads/2023/04/jsc2023e014710.jpg", bio:"U.S. Navy fighter pilot. First African American to live aboard the ISS on a long-duration mission (Crew-1)." },
+  { name:"Christina Koch", role:"Mission Specialist", agency:"NASA", photo:"https://www.nasa.gov/wp-content/uploads/2023/04/jsc2023e014061.jpg", bio:"Holds the record for longest single spaceflight by a woman (328 days). Electrical engineer and physicist." },
+  { name:"Jeremy Hansen", role:"Mission Specialist", agency:"CSA", photo:"https://www.nasa.gov/wp-content/uploads/2023/04/jsc2023e013876.jpg", bio:"Canadian Forces fighter pilot. First Canadian to fly to deep space. Selected by CSA in 2009." }
+];
+const FLIGHT_DAYS = [
+  { day:1, date:"2026-04-01", title:"Launch Day", desc:"Liftoff from Kennedy Space Center LC-39B. Core stage separation, ICPS burns, Orion enters orbit.", events:["T+0: Liftoff","T+8min: Orbit insertion","T+49min: Perigee raise maneuver","T+1hr: High-Earth orbit burn"] },
+  { day:2, date:"2026-04-02", title:"Earth Orbit & TLI", desc:"Crew tests Orion systems. Translunar Injection burn sets course for the Moon.", events:["Orion handling tests","Crew exercise begins","Translunar Injection burn","First video comm"] },
+  { day:3, date:"2026-04-03", title:"Outbound Coast", desc:"First outbound trajectory correction burn. CPR demonstrations, medical kit checkout.", events:["Trajectory correction #1","CPR demonstrations","Emergency comms test","Day 6 rehearsal"] },
+  { day:4, date:"2026-04-04", title:"Deep Space Transit", desc:"Second correction burn. Crew reviews lunar targets and begins celestial photography.", events:["Trajectory correction #2","Lunar photo targets review","Celestial photo session","Crew rest"] },
+  { day:5, date:"2026-04-05", title:"Lunar Sphere Entry", desc:"Orion crosses into Moon's gravitational sphere. Spacesuit tests and final correction burn.", events:["Lunar sphere entry","Spacesuit pressurization","In-suit eating tests","Trajectory correction #3"] },
+  { day:6, date:"2026-04-06", title:"LUNAR FLYBY", desc:"Closest approach: 4,000\u20136,000 miles from the surface. 30\u201350 min comms blackout behind the Moon.", events:["Closest lunar approach","Lunar photography","Comms blackout","Possible distance record"] },
+  { day:7, date:"2026-04-07", title:"Homeward Bound", desc:"Exit lunar sphere. Ground debrief on observations. First return correction burn.", events:["Lunar sphere exit","Observation debrief","Return correction #1","Rest day"] },
+  { day:8, date:"2026-04-08", title:"Return Coast", desc:"Solar shelter construction demo. Manual piloting and attitude control testing.", events:["Solar shelter demo","Manual piloting","Attitude control test","Crew exercise"] },
+  { day:9, date:"2026-04-09", title:"Reentry Prep", desc:"Reentry review and second return correction burn. Equipment stow begins.", events:["Reentry procedure study","Return correction #2","Waste system demos","Garment fit checks"] },
+  { day:10, date:"2026-04-10", title:"Splashdown", desc:"Final burn. Service module separation. Reentry at 3,000\u00B0F. Splashdown in Pacific Ocean.", events:["Final correction burn","Module separation","Atmospheric reentry","Splashdown"] }
+];
+function getCurrentDay(){const now=new Date();for(let i=FLIGHT_DAYS.length-1;i>=0;i--){if(now>=new Date(FLIGHT_DAYS[i].date+"T00:00:00Z"))return FLIGHT_DAYS[i].day}return 1}
+let currentDay=getCurrentDay();setInterval(()=>{currentDay=getCurrentDay()},60000);
+(function buildStarfield(){const el=document.getElementById('starfield');const layers=[{count:120,sizeRange:[1,1.5],opRange:[.3,.7],anim:'drift1',dur:120},{count:80,sizeRange:[1.5,2.5],opRange:[.4,.8],anim:'drift2',dur:90},{count:40,sizeRange:[2,3.5],opRange:[.5,1],anim:'drift3',dur:60}];layers.forEach(l=>{const div=document.createElement('div');div.className='star-layer';div.style.animation=`${l.anim} ${l.dur}s linear infinite alternate`;for(let i=0;i<l.count;i++){const s=document.createElement('div');s.className='star';const size=l.sizeRange[0]+Math.random()*(l.sizeRange[1]-l.sizeRange[0]);const op=l.opRange[0]+Math.random()*(l.opRange[1]-l.opRange[0]);const tw=Math.random()>.6;s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${size}px;height:${size}px;--base-opacity:${op};opacity:${op}`;if(tw)s.style.animation=`twinkle ${3+Math.random()*6}s ease-in-out ${Math.random()*5}s infinite`;div.appendChild(s)}el.appendChild(div)})})();
+function pad(n){return String(n).padStart(2,'0')}
+function updateClock(){const now=new Date();const diff=now-T_ZERO;const totalSec=Math.max(0,Math.floor(diff/1000));const d=Math.floor(totalSec/86400);const h=Math.floor((totalSec%86400)/3600);const m=Math.floor((totalSec%3600)/60);const s=totalSec%60;document.getElementById('mission-clock').innerHTML=`<div class="clock-unit"><div class="clock-value">${pad(d)}</div><div class="clock-label">Days</div></div><div class="clock-separator">:</div><div class="clock-unit"><div class="clock-value">${pad(h)}</div><div class="clock-label">Hours</div></div><div class="clock-separator">:</div><div class="clock-unit"><div class="clock-value">${pad(m)}</div><div class="clock-label">Minutes</div></div><div class="clock-separator">:</div><div class="clock-unit"><div class="clock-value">${pad(s)}</div><div class="clock-label">Seconds</div></div>`}
+updateClock();setInterval(updateClock,1000);
+function updatePhase(){const phase=FLIGHT_DAYS.find(d=>d.day===currentDay);const color=currentDay===6?'var(--amber)':'var(--cyan)';document.getElementById('phase-indicator').innerHTML=`<div style="width:10px;height:10px;border-radius:50%;background:${color};box-shadow:0 0 12px ${color};flex-shrink:0"></div><div style="text-align:left"><div class="font-space" style="font-size:16px;font-weight:600;color:var(--text-primary)">Flight Day ${currentDay}: ${phase.title}</div><div style="font-size:13px;color:var(--text-secondary);margin-top:4px">${phase.desc}</div></div>`}
+updatePhase();
+function renderTrajectory(){const progress=Math.min(Math.max((currentDay-1)/9,0),1);const t=progress;const bx=(1-t)*(1-t)*100+2*(1-t)*t*500+t*t*900;const by=(1-t)*(1-t)*250+2*(1-t)*t*30+t*t*250;document.getElementById('trajectory-container').innerHTML=`<svg viewBox="0 0 1000 320" class="trajectory-svg"><defs><radialGradient id="eg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#4488FF" stop-opacity=".3"/><stop offset="100%" stop-color="#4488FF" stop-opacity="0"/></radialGradient><radialGradient id="mg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#CCC" stop-opacity=".2"/><stop offset="100%" stop-color="#CCC" stop-opacity="0"/></radialGradient><radialGradient id="es" cx="40%" cy="40%" r="50%"><stop offset="0%" stop-color="#6BA3E8"/><stop offset="40%" stop-color="#2E78C9"/><stop offset="70%" stop-color="#1B5A9E"/><stop offset="100%" stop-color="#0D3B6E"/></radialGradient><radialGradient id="ms" cx="40%" cy="40%" r="50%"><stop offset="0%" stop-color="#D4D4D4"/><stop offset="50%" stop-color="#A8A8A8"/><stop offset="100%" stop-color="#6E6E6E"/></radialGradient></defs><circle cx="100" cy="250" r="80" fill="url(#eg)"/><circle cx="100" cy="250" r="35" fill="url(#es)"/><ellipse cx="92" cy="242" rx="10" ry="8" fill="#3D9E5C" opacity=".6"/><ellipse cx="108" cy="255" rx="7" ry="12" fill="#3D9E5C" opacity=".5"/><text x="100" y="305" text-anchor="middle" fill="#8B949E" font-size="12" font-family="Space Grotesk,sans-serif">EARTH</text><circle cx="900" cy="250" r="60" fill="url(#mg)"/><circle cx="900" cy="250" r="25" fill="url(#ms)"/><circle cx="893" cy="244" r="4" fill="#888" opacity=".3"/><circle cx="907" cy="252" r="3" fill="#888" opacity=".25"/><circle cx="896" cy="258" r="2.5" fill="#888" opacity=".2"/><text x="900" y="295" text-anchor="middle" fill="#8B949E" font-size="12" font-family="Space Grotesk,sans-serif">MOON</text><path d="M 100,250 Q 500,30 900,250" class="trajectory-path"/><path d="M 100,250 Q 500,30 900,250" class="trajectory-path-active" stroke-dasharray="${progress*1200} 1200"/><circle cx="${bx}" cy="${by}" r="16" class="position-glow"/><circle cx="${bx}" cy="${by}" r="6" class="position-dot"/><text x="${bx}" y="${by-22}" text-anchor="middle" fill="var(--cyan)" font-size="10" font-family="Space Grotesk,sans-serif" font-weight="600" letter-spacing="2">ORION</text></svg>`}
+renderTrajectory();
+function updateStats(){const elapsed=(new Date()-T_ZERO)/1000;const mp=Math.min(Math.max(elapsed/(10*86400),0),1);const dfe=currentDay<=6?Math.min(Math.round(mp*2*268000),268000):Math.round((1-(mp-.6)*2.5)*268000);const dtm=Math.max(0,239000-dfe);const spd=currentDay===1?24500:currentDay<=3?4500:currentDay===6?5200:3800;const data=[{v:`${Math.max(0,dfe).toLocaleString()} mi`,l:"FROM EARTH"},{v:`${Math.max(4000,dtm).toLocaleString()} mi`,l:"TO MOON"},{v:`${spd.toLocaleString()} mph`,l:"VELOCITY"},{v:`Day ${currentDay}/10`,l:"MISSION DAY"}];document.getElementById('stats-grid').innerHTML=data.map(s=>`<div class="glass-card"><div class="edge-glow"></div><div class="specular-highlight"></div><div class="glass-card-inner"><div class="stat-value">${s.v}</div><div class="stat-label">${s.l}</div></div></div>`).join('')}
+updateStats();setInterval(updateStats,5000);
+document.getElementById('crew-grid').innerHTML=CREW.map((c,i)=>{const color=c.agency==='CSA'?'var(--amber)':'var(--cyan)';const borderColor=c.agency==='CSA'?'rgba(255,107,53,0.3)':'rgba(0,212,255,0.3)';const initials=c.name.split(' ').map(n=>n[0]).join('');return`<div class="fade-in" data-delay="${i*120}"><div class="glass-card"><div class="edge-glow"></div><div class="specular-highlight"></div><div class="glass-card-inner"><div style="width:100%;aspect-ratio:3/4;border-radius:12px;overflow:hidden;margin-bottom:20px;background:rgba(255,255,255,0.03)"><img src="${c.photo}" alt="${c.name}" class="crew-photo" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\\'width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;color:rgba(255,255,255,0.1);font-family:Space Grotesk,sans-serif;font-weight:700\\'>${initials}</div>'"/></div><div class="crew-role-badge" style="color:${color};border-color:${borderColor};margin-bottom:12px">${c.role} / ${c.agency}</div><h3 class="font-space" style="font-size:20px;font-weight:600;margin-bottom:8px">${c.name}</h3><p style="font-size:13px;color:var(--text-secondary);line-height:1.6">${c.bio}</p></div></div></div>`}).join('');
+document.getElementById('timeline-grid').innerHTML=FLIGHT_DAYS.map((d,i)=>{const status=d.day<currentDay?'complete':d.day===currentDay?'active':'upcoming';const accent=d.day===6?'var(--amber)':'var(--cyan)';const borderC=status==='active'?(d.day===6?'rgba(255,107,53,0.3)':'rgba(0,212,255,0.2)'):'var(--glass-border)';const op=status==='upcoming'?'0.6':'1';const dotColor=status==='complete'?'var(--green)':status==='active'?accent:'rgba(255,255,255,0.1)';const dotShadow=status==='active'?`0 0 8px ${accent}`:'none';const dateStr=new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});return`<div class="fade-in" data-delay="${i*80}"><div class="glass-card" style="border-color:${borderC};opacity:${op}"><div class="edge-glow"></div><div class="specular-highlight"></div><div class="glass-card-inner"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><span class="font-mono" style="font-size:13px;font-weight:500;color:${status==='active'?accent:'var(--text-secondary)'}">DAY ${d.day}</span><span style="width:8px;height:8px;border-radius:50%;background:${dotColor};box-shadow:${dotShadow}"></span></div><h4 class="font-space" style="font-size:15px;font-weight:600;margin-bottom:6px;color:${d.day===6?'var(--amber)':'var(--text-primary)'}">${d.title}</h4><div style="font-size:11px;color:var(--text-secondary);margin-bottom:12px">${dateStr}</div><div style="display:flex;flex-direction:column;gap:4px">${d.events.slice(0,3).map(ev=>`<div style="font-size:12px;color:var(--text-secondary);display:flex;align-items:flex-start;gap:6px"><span style="width:4px;height:4px;border-radius:50%;background:${status==='complete'?'var(--green)':'rgba(255,255,255,0.15)'};flex-shrink:0;margin-top:5px"></span>${ev}</div>`).join('')}</div></div></div></div>`}).join('');
+document.getElementById('about-grid').innerHTML=[{l:"Launch Vehicle",v:"SLS Block 1"},{l:"Spacecraft",v:"Orion MPCV"},{l:"Duration",v:"~10 Days"},{l:"Closest Approach",v:"~4,000 mi"}].map(item=>`<div class="glass-card" style="min-width:160px"><div class="edge-glow"></div><div class="specular-highlight"></div><div class="glass-card-inner"><div style="font-size:12px;color:var(--text-secondary);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">${item.l}</div><div class="font-space" style="font-size:18px;font-weight:600">${item.v}</div></div></div>`).join('');
+const obs=new IntersectionObserver((entries)=>{entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')})},{threshold:0.15});document.querySelectorAll('.fade-in').forEach(el=>{const delay=el.dataset.delay||0;el.style.transitionDelay=delay+'ms';obs.observe(el)});
+(async()=>{try{const{default:Lenis}=await import("https://cdn.jsdelivr.net/npm/lenis@1.1.18/+esm");const lenis=new Lenis({duration:1.2,easing:t=>Math.min(1,1.001-Math.pow(2,-10*t)),smoothWheel:true});function raf(time){lenis.raf(time);requestAnimationFrame(raf)}requestAnimationFrame(raf)}catch(e){console.log('Lenis not loaded, native scroll active')}})();
+</script>
+</body>
+</html>
